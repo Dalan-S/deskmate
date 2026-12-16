@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deskmate</title>
+<link rel="icon" href="/static/icon.png">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand">
+      <span class="logo">D</span><span class="brand-name">Deskmate</span>
+      <button class="icon-btn only-mobile" id="close-sidebar" title="Close">✕</button>
+    </div>
+    <button class="primary wide" id="new-task">＋ New task</button>
+    <nav class="nav">
+      <button class="nav-item active" data-view="tasks">💬 Tasks</button>
+      <button class="nav-item" data-view="projects">🗂 Projects</button>
+      <button class="nav-item" data-view="meetings">🎙 Meetings <span id="rec-badge" class="rec-dot hidden"></span></button>
+      <button class="nav-item" data-view="schedules">⏰ Scheduled</button>
+    </nav>
+    <div class="side-label">Recent</div>
+    <div id="session-list"></div>
+    <div class="side-foot">
+      <button class="nav-item" id="open-settings">⚙︎ Settings</button>
+      <div class="foot-note">Local · no sign-in</div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <header id="topbar">
+      <button class="icon-btn only-mobile" id="open-sidebar" title="Menu">☰</button>
+      <div id="title" class="title" contenteditable="false" spellcheck="false">New task</div>
+      <div class="top-actions">
+        <button class="chip hidden" id="project-chip" title="Project"></button>
+        <button class="chip" id="workspace-chip" title="Workspace folder (where files are read and written)">📁 <span></span></button>
+        <div class="seg" id="mode-toggle" title="Ask: approve file changes, commands and desktop actions. Auto: run without asking.">
+          <button data-mode="ask">Ask</button><button data-mode="auto">Auto</button>
+        </div>
+        <button class="icon-btn" id="toggle-panel" title="Show/hide side panel">▤</button>
+      </div>
+    </header>
+
+    <section id="tasks-view" class="view">
+      <div id="thread">
+        <div id="empty" class="empty">
+          <h1>What should we work on?</h1>
+          <p>Deskmate reads and writes files in your workspace, runs commands, searches the web, uses your connectors, and can control your desktop. It runs on your own models.</p>
+          <div class="suggestions">
+            <button>Organise the files in my workspace into folders by type and give me a summary</button>
+            <button>Research the top 5 open-source local LLMs this month and write a comparison to comparison.md</button>
+            <button>Take a screenshot and tell me what apps I have open</button>
+            <button>Turn the CSV in my workspace into a clean HTML report with charts</button>
+          </div>
+        </div>
+      </div>
+      <div id="composer">
+        <div id="slash-menu" class="hidden"></div>
+        <div id="attachments"></div>
+        <textarea id="input" rows="1" placeholder="Describe a task… or type / for commands (Enter to send, Shift+Enter for a new line)"></textarea>
+        <div class="composer-bar">
+          <label class="icon-btn" title="Attach files (saved into the workspace)">📎<input type="file" id="file-input" multiple hidden></label>
+          <button class="icon-btn" id="mic-btn" title="Dictate: click to start, click again to stop">🎤</button>
+          <button class="icon-btn" id="speak-btn" title="Read replies aloud">🔈</button>
+          <select id="provider-select" title="Model provider"></select>
+          <input id="model-input" list="model-list" placeholder="model" title="Model (click ↻ to fetch the list)">
+          <datalist id="model-list"></datalist>
+          <button class="icon-btn" id="fetch-models" title="Fetch models from the provider">↻</button>
+          <span class="spacer"></span>
+          <button class="primary" id="send">Send</button>
+          <button class="danger hidden" id="stop">■ Stop</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="projects-view" class="view hidden">
+      <div class="page" id="projects-list-page">
+        <div class="page-head"><h2>Projects</h2><button class="primary" id="new-project">＋ New project</button></div>
+        <p class="muted">A project groups related tasks with shared instructions, a working folder and its own memory — e.g. "P.Eng application", "CAN analyzer", "House hunt".</p>
+        <div id="project-grid" class="pgrid"></div>
+      </div>
+      <div class="page hidden" id="project-page">
+        <div class="page-head">
+          <div><button class="icon-btn" id="project-back">← Projects</button></div>
+          <div class="row"><button id="project-delete" class="icon-btn" title="Delete project">🗑</button><button class="primary" id="project-new-task">＋ New task in project</button></div>
+        </div>
+        <input id="pj-name" class="pj-name" placeholder="Project name">
+        <input id="pj-desc" class="wide" placeholder="Short description (optional)">
+        <div class="pj-cols">
+          <div>
+            <label class="field">Instructions for every task in this project
+              <textarea id="pj-instr" rows="8" placeholder="e.g. Audience is PEO reviewers. Use Canadian spelling. Keep experience records in the STAR format…"></textarea></label>
+            <label class="field">Project memory (facts the AI keeps for this project; it can add to this)
+              <textarea id="pj-mem" rows="5"></textarea></label>
+            <label class="field">Project folder (its workspace)
+              <span class="row"><input id="pj-ws"><button id="pj-browse">Browse…</button><button id="pj-open" title="Open folder">↗</button></span></label>
+            <div class="row"><button class="primary" id="pj-save">Save project</button><span id="pj-msg" class="muted small"></span></div>
+          </div>
+          <div>
+            <div class="panel-head">Tasks in this project</div>
+            <div id="pj-tasks"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="meetings-view" class="view hidden">
+      <div class="page">
+        <div class="page-head"><h2>Meetings</h2></div>
+        <div class="rec-card">
+          <div id="rec-idle">
+            <div class="row wrap">
+              <input id="mt-title" placeholder="Meeting title (optional)">
+              <select id="mt-source">
+                <option value="both">Mic + speakers (calls)</option>
+                <option value="mic">Microphone only (in-person)</option>
+                <option value="system">Speakers only</option>
+              </select>
+              <button class="primary" id="mt-start">● Record</button>
+            </div>
+            <div id="auto-rec" class="callout small" style="margin:8px 0"></div>
+            <p class="muted small" id="native-note">Deskmate records this PC's microphone and speakers directly, so the other people on Teams/Zoom/Meet are captured too. Audio is kept and compressed after it's transcribed. Let people know you're recording.</p>
+            <p class="muted small hidden" id="browser-note">Using browser capture: for calls, pick <b>Entire screen</b> and switch on <b>Share system audio</b> when asked. Keep this tab open while recording.</p>
+            <div id="stt-status" class="small"></div>
+            <div id="app-browser-hint" class="small muted hidden" style="margin-top:6px">Recording computer audio works most reliably in Chrome/Edge:
+              <button class="icon-btn sm" id="mt-open-browser">open Meetings in your browser ↗</button></div>
+          </div>
+          <div id="rec-live" class="hidden">
+            <div class="row wrap"><span class="rec-dot"></span><b id="mt-live-title"></b><span id="mt-timer" class="mono"></span>
+              <canvas id="mt-level" width="140" height="16"></canvas><span class="spacer"></span><button class="danger" id="mt-stop">■ Stop</button></div>
+            <div id="mt-status" class="muted small"></div>
+          </div>
+        </div>
+        <div id="mt-view" class="hidden"></div>
+        <h3 class="sub">Past meetings</h3>
+        <div id="meeting-list"></div>
+      </div>
+    </section>
+
+    <section id="schedules-view" class="view hidden">
+      <div class="page">
+        <div class="page-head">
+          <h2>Scheduled tasks</h2>
+          <button class="primary" id="new-schedule">＋ New schedule</button>
+        </div>
+        <div class="row" style="justify-content:flex-end"><button class="icon-btn sm" id="sched-cleanup" title="Delete the separate per-run tasks older versions created">Clean up old per-run tasks</button></div>
+        <p class="muted">Each schedule keeps <b>one thread</b> (open it with “Thread”); every run is added to it with a fresh start, so Recent stays tidy. Schedules fire only while Deskmate is open. Unattended runs can't ask for approval, so actions that need it are declined unless you tick "Allow actions without asking".</p>
+        <div id="schedule-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <aside id="panel">
+    <section class="panel-sec">
+      <div class="panel-head">Progress</div>
+      <div id="todos" class="muted small">No checklist yet. Multi-step tasks show their plan here.</div>
+    </section>
+    <section class="panel-sec grow">
+      <div class="panel-head">Workspace
+        <span class="panel-actions">
+          <button class="icon-btn sm" id="files-up" title="Up one folder">↑</button>
+          <button class="icon-btn sm" id="files-refresh" title="Refresh">↻</button>
+          <button class="icon-btn sm" id="files-open" title="Open in file manager">↗</button>
+        </span>
+      </div>
+      <div id="files-path" class="muted small mono"></div>
+      <div id="files"></div>
+    </section>
+    <section class="panel-sec">
+      <div class="panel-head">Connectors</div>
+      <div id="connectors" class="small"></div>
+    </section>
+  </aside>
+</div>
+
+<!-- Settings -->
+<dialog id="settings-dlg" class="dlg wide-dlg">
+  <div class="dlg-head"><h3>Settings</h3><button class="icon-btn" data-close>✕</button></div>
+  <div class="tabs">
+    <button class="tab active" data-tab="models">Models</button>
+    <button class="tab" data-tab="behavior">Behavior</button>
+    <button class="tab" data-tab="desktop">Desktop control</button>
+    <button class="tab" data-tab="connectors">Connectors</button>
+    <button class="tab" data-tab="voice">Voice &amp; meetings</button>
+    <button class="tab" data-tab="skills">Skills &amp; memory</button>
+  </div>
+  <div class="dlg-body">
+    <div class="tabpane" data-pane="models">
+      <p class="muted small">Any OpenAI-compatible server works (Ollama, LM Studio, llama.cpp, vLLM, Jan, OpenRouter, Groq, OpenAI…), plus the Anthropic API. Pick a model that supports tool calling; for desktop control it must also accept images.</p>
+      <div id="providers"></div>
+      <div class="panel-head" style="margin-top:16px">GitHub Copilot <span class="badge">experimental</span></div>
+      <div class="callout small" id="copilot-status"></div>
+      <label class="check"><input type="checkbox" id="s-copilot"> Let Deskmate hand coding tasks to <b>GitHub Copilot</b> (uses your Copilot subscription through GitHub's official Copilot SDK)</label>
+      <div class="grid3">
+        <label class="field">GitHub token (optional — blank uses your Copilot CLI sign-in)<input id="s-copilot-token" type="password" autocomplete="off"></label>
+        <label class="field">Copilot model (optional)<input id="s-copilot-model" placeholder="default"></label>
+      </div>
+      <p class="muted small">To use GitHub-hosted models <i>as Deskmate's own brain</i>, add the <b>GitHub Models</b> provider below (free tier; needs a fine-grained token with <code>models: read</code>). For Microsoft 365 Copilot, add the <b>Work IQ</b> connector under Connectors.</p>
+      <div class="row">
+        <select id="preset-select">
+          <option value="">Add a provider…</option>
+          <option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option>
+          <option value="llamacpp">llama.cpp server</option><option value="vllm">vLLM</option>
+          <option value="openrouter">OpenRouter</option><option value="openai">OpenAI</option>
+          <option value="groq">Groq</option><option value="anthropic">Anthropic</option>
+          <option value="githubmodels">GitHub Models</option>
+          <option value="custom">Custom OpenAI-compatible</option>
+        </select>
+      </div>
+    </div>
+    <div class="tabpane hidden" data-pane="behavior">
+      <label class="field">Default workspace folder
+        <span class="row"><input id="s-workspace"><button id="s-browse">Browse…</button></span></label>
+      <label class="field">Approvals
+        <select id="s-approval"><option value="ask">Ask before changing files, running commands, desktop actions and connector writes</option>
+        <option value="auto">Auto: never ask</option></select></label>
+      <div class="grid3">
+        <label class="field">Temperature<input id="s-temp" type="number" step="0.1" min="0" max="2"></label>
+        <label class="field">Max output tokens<input id="s-maxtok" type="number" min="256"></label>
+        <label class="field">Max steps per task<input id="s-steps" type="number" min="1"></label>
+      </div>
+      <div class="grid3">
+        <label class="field">Model context window (tokens)<input id="s-ctx" type="number" min="2048" step="1024"></label>
+        <label class="field">Helper-agent max steps<input id="s-substeps" type="number" min="5"></label>
+      </div>
+      <p class="muted small" style="margin-top:-4px">Set the context window to what your model supports (e.g. 32768 for many local models, 128000+ for big API models). Older history is summarised automatically before it overflows. Max steps 0 = unlimited.</p>
+      <label class="check"><input type="checkbox" id="s-autocont"> Keep going until the checklist is done (auto-continue)</label>
+      <label class="check"><input type="checkbox" id="s-subagents"> Let the AI hand sub-tasks to helper agents</label>
+      <label class="check"><input type="checkbox" id="s-tools"> Enable tools (turn off for models without tool calling — chat only)</label>
+      <label class="field">Web search: SearXNG URL (optional; DuckDuckGo is used if empty)<input id="s-searx" placeholder="http://localhost:8888"></label>
+      <div id="app-opts" class="hidden">
+        <div class="panel-head" style="margin-top:14px">Desktop app</div>
+        <label class="check"><input type="checkbox" id="s-autostart"> Start Deskmate when Windows starts (in the tray)</label>
+        <label class="check"><input type="checkbox" id="s-tray"> Keep running in the tray when the window is closed (needed for scheduled tasks)</label>
+        <label class="check"><input type="checkbox" id="s-hotkey"> Global hotkey <b>Ctrl+Alt+Space</b> brings up Deskmate (applies after restart)</label>
+      </div>
+      <label class="field">Custom instructions (added to every task)<textarea id="s-custom" rows="5" placeholder="e.g. I'm an engineer in Ontario. Prefer metric units. Keep summaries short."></textarea></label>
+    </div>
+    <div class="tabpane hidden" data-pane="desktop">
+      <div id="desktop-status" class="callout"></div>
+      <label class="check"><input type="checkbox" id="s-desktop"> Let the model control the mouse, keyboard and screen</label>
+      <label class="check"><input type="checkbox" id="s-shotafter"> Take a screenshot automatically after each action</label>
+      <div class="grid3">
+        <label class="field">Screenshot width sent to model (px)<input id="s-shotw" type="number" min="640" step="64"></label>
+        <label class="field">Recent images kept in context<input id="s-keep" type="number" min="1" max="20"></label>
+        <label class="field">Default screenshot<select id="s-shotmon"><option value="all">All monitors</option><option value="1">Monitor 1</option><option value="2">Monitor 2</option><option value="3">Monitor 3</option></select></label>
+      </div>
+      <p class="muted small">Safety: in Ask mode every click and keystroke needs your OK (or "Allow all in this task"). Slam the mouse into any screen corner to abort an action in progress.</p>
+      <button id="desktop-install" class="hidden">Install desktop-control packages</button>
+      <button id="desktop-test">Test: take a screenshot</button>
+      <img id="desktop-preview" class="preview hidden" alt="">
+    </div>
+    <div class="tabpane hidden" data-pane="voice">
+      <div id="voice-status" class="callout"></div>
+      <label class="field">Transcription engine
+        <select id="s-stt-engine"><option value="local">Local Whisper on this PC (private, works offline)</option>
+        <option value="api">Whisper-compatible API (OpenAI, Groq, LocalAI, speaches, whisper.cpp server…)</option></select></label>
+      <div class="stt-local">
+        <label class="field">Local model (bigger = more accurate, slower; downloaded on first use)
+          <select id="s-stt-local"><option value="tiny">tiny (~75 MB, fastest)</option><option value="base">base (~150 MB)</option>
+          <option value="small">small (~500 MB, good default)</option><option value="medium">medium (~1.5 GB)</option>
+          <option value="large-v3">large-v3 (~3 GB, best; wants a GPU)</option></select></label>
+      </div>
+      <div class="stt-api">
+        <div class="grid3">
+          <label class="field">API base URL<input id="s-stt-url" placeholder="https://api.openai.com/v1"></label>
+          <label class="field">API key<input id="s-stt-key" type="password" autocomplete="off"></label>
+          <label class="field">Model<input id="s-stt-model" placeholder="whisper-1"></label>
+        </div>
+        <div class="row small"><span class="muted">Presets:</span><button data-stt="openai">OpenAI</button><button data-stt="groq">Groq</button><button data-stt="local">Local server :8000</button></div>
+      </div>
+      <div class="panel-head" style="margin-top:14px">Recording</div>
+      <div id="rec-status" class="callout small"></div>
+      <label class="field">Record meetings automatically
+        <select id="s-mauto">
+          <option value="off">Off — I'll press Record</option>
+          <option value="meeting_apps">When a meeting app (Teams, Zoom, Webex, Slack, a browser…) uses the mic</option>
+          <option value="any_mic">Whenever any app uses the mic</option>
+          <option value="always">Always on — keep the mic recording (silence is skipped)</option>
+        </select></label>
+      <div class="grid3">
+        <label class="field">Auto-recorded meetings capture<select id="s-msrc"><option value="both">Mic + speakers</option><option value="mic">Mic only</option><option value="speakers">Speakers only</option></select></label>
+        <label class="field">Always-on captures<select id="s-asrc"><option value="mic">Mic only</option><option value="both">Mic + speakers</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="s-msum"> Write meeting notes automatically when an auto-recorded meeting ends</label>
+      <label class="check"><input type="checkbox" id="s-mkeep"> Keep the audio (compressed to a small .ogg next to the transcript)</label>
+      <p class="muted small">Meeting detection uses Windows' microphone privacy data (the same thing that lights the mic icon in the taskbar). Recording people may need their consent where you are.</p>
+      <div class="grid3">
+        <label class="field">Language (blank = auto)<input id="s-stt-lang" placeholder="en"></label>
+        <label class="field">Meeting chunk length (s)<input id="s-chunk" type="number" min="10" max="120"></label>
+        <label class="field">Transcripts folder (in workspace)<input id="s-mfolder"></label>
+      </div>
+      <p class="muted small">Speaking replies aloud uses your system's built-in voices (🔈 button next to the composer).</p>
+    </div>
+    <div class="tabpane hidden" data-pane="connectors">
+      <div class="panel-head">Add a connector</div>
+      <div class="row"><input id="cx-q" placeholder="Search connectors — e.g. github, notion, postgres, browser, slack"><button id="cx-search">Search</button></div>
+      <div id="cx-results" class="gallery"></div>
+      <div class="panel-head" style="margin-top:16px">Installed connectors</div>
+      <div id="mcp-status" class="small"></div>
+      <details style="margin-top:14px"><summary class="small muted">Advanced: edit the JSON directly</summary>
+      <p class="muted small">MCP servers, in the same JSON format as Claude Desktop's <code>mcpServers</code>. Local servers use <code>command</code>/<code>args</code>/<code>env</code>; remote ones use <code>url</code> and optional <code>headers</code>. Add <code>"disabled": true</code> to pause one.</p>
+      <textarea id="s-mcp" class="mono" rows="12" spellcheck="false"></textarea>
+      <div id="mcp-error" class="error small"></div></details>
+    </div>
+    <div class="tabpane hidden" data-pane="skills">
+      <div class="panel-head">Skills <button class="icon-btn sm" id="skills-open" title="Open skills folder">↗</button></div>
+      <p class="muted small">A skill is a folder containing SKILL.md (with <code>name:</code> and <code>description:</code> at the top). The model sees the list and loads one when a task matches. <span id="skills-dir" class="mono"></span></p>
+      <div id="skills-list" class="small"></div>
+      <div class="panel-head" style="margin-top:14px">Starter skills</div>
+      <div id="sk-starter" class="gallery"></div>
+      <div class="panel-head" style="margin-top:14px">From GitHub</div>
+      <div class="row"><input id="sk-repo" value="anthropics/skills" placeholder="owner/repo or a github.com folder URL"><input id="sk-path" value="skills" placeholder="folder" style="max-width:140px"><button id="sk-browse">Browse</button></div>
+      <div id="sk-github" class="gallery"></div>
+      <div class="panel-head" style="margin-top:18px">Memory</div>
+      <p class="muted small">Facts the model keeps across tasks (it adds to this when you say "remember…"). Edit freely.</p>
+      <textarea id="s-memory" rows="8"></textarea>
+    </div>
+  </div>
+  <div class="dlg-foot"><span id="settings-msg" class="muted small"></span><button data-close>Cancel</button><button class="primary" id="settings-save">Save</button></div>
+</dialog>
+
+<!-- Workspace -->
+<dialog id="ws-dlg" class="dlg">
+  <div class="dlg-head"><h3>Workspace folder</h3><button class="icon-btn" data-close>✕</button></div>
+  <div class="dlg-body">
+    <p class="muted small">Files tools can only read and write inside this folder. Commands start here too.</p>
+    <span class="row"><input id="ws-input"><button id="ws-browse">Browse…</button></span>
+  </div>
+  <div class="dlg-foot"><button data-close>Cancel</button><button class="primary" id="ws-save">Use this folder</button></div>
+</dialog>
+
+<!-- Schedule editor -->
+<dialog id="sched-dlg" class="dlg">
+  <div class="dlg-head"><h3>Scheduled task</h3><button class="icon-btn" data-close>✕</button></div>
+  <div class="dlg-body">
+    <label class="field">Name<input id="sc-name" placeholder="Morning news digest"></label>
+    <label class="field">Prompt<textarea id="sc-prompt" rows="5" placeholder="Search the web for today's headlines about … and write digest.md"></textarea></label>
+    <div class="grid3">
+      <label class="field">Repeat<select id="sc-kind"><option value="daily">Daily / weekdays</option><option value="interval">Every N minutes</option><option value="once">Once</option></select></label>
+      <label class="field sc-daily">Time<input id="sc-time" type="time" value="09:00"></label>
+      <label class="field sc-interval hidden">Minutes<input id="sc-interval" type="number" min="1" value="60"></label>
+      <label class="field sc-once hidden">At<input id="sc-at" type="datetime-local"></label>
+    </div>
+    <div class="days sc-daily" id="sc-days"></div>
+    <label class="field">Workspace (blank = default)<input id="sc-ws"></label>
+    <div class="grid3">
+      <label class="field">Project<select id="sc-project"></select></label>
+      <label class="field">Provider<select id="sc-provider"></select></label>
+      <label class="field">Model (blank = provider default)<input id="sc-model" list="model-list"></label>
+    </div>
+    <label class="field">Where runs go<select id="sc-thread"><option value="one">One thread for this schedule (recommended)</option><option value="new">A new task each run</option></select></label>
+    <label class="check"><input type="checkbox" id="sc-auto"> Allow actions without asking (file changes, commands, desktop control)</label>
+  </div>
+  <div class="dlg-foot"><button data-close>Cancel</button><button class="primary" id="sc-save">Save</button></div>
+</dialog>
+
+<div id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
